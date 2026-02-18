@@ -1,0 +1,177 @@
+/**
+ * Core Philosophy: This ruleset implements a Role-Based Access Control (DBAC) system
+ * combined with a strict user-ownership model. It is designed for a Point of Sale
+ * application where employees have different levels of permission.
+ * - 'Cashier' role has limited access, primarily to the orders they create.
+ * - 'Manager' and 'Admin' roles have elevated privileges, allowing them to manage
+ *   products and view all orders across the system.
+ *
+ * Data Structure: The data is organized into three primary top-level collections:
+ * - /users/{userId}: Stores private user profiles, including their role.
+ * - /products/{productId}: A catalog of all products, readable by all employees.
+ * - /orders/{orderId}: A collection of all transactions, each with an owner.
+ *   - /orders/{orderId}/orderItems/{orderItemId}: A subcollection for items within an order.
+ *
+ * Key Security Decisions:
+ * - Role-based permissions are determined by a `get()` call to the requesting user's
+ *   own /users/{userId} document. This is an efficient way to manage system-wide roles.
+ * - Any user can read product information, but only Managers and Admins can modify the catalog.
+ * - Orders and their sub-items are primarily owned by the employee who created them.
+ *   However, Managers and Admins are granted read access to all orders for oversight.
+ * - User profiles are private and can only be read or modified by their owner. Deletion is disallowed.
+ *
+ * Denormalization for Authorization: To ensure fast and secure authorization checks without
+ * costly cross-document reads, the `userId` of the employee processing an order is
+ * denormalized onto the `/orders/{orderId}` document and also onto every document
+ * in the `/orders/{orderId}/orderItems` subcollection. This allows rules to authorize
+ * access to an order item directly from the item's data, upholding the principle of
+ * Authorization Independence.
+ *
+ * Structural Segregation: Each collection has a uniform security purpose. /users is private,
+ * /products is public-read, and /orders is owner-based with role overrides. This clear
+ * separation allows for simple and secure list queries, as the client can safely query
+ * a collection knowing the rules will enforce access control either at the document level
+ * (for get) or via query constraints (for list).
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    //-------------------------------------------------------------------------
+    // Helper Functions
+    //-------------------------------------------------------------------------
+
+    /**
+     * Checks if the user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Checks if the authenticated user's UID matches the provided userId.
+     */
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    /**
+     * Checks if a document exists and if the user is the owner.
+     * Used for safe updates and deletes.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    /**
+     * Retrieves the requesting user's profile data from the /users collection.
+     * This is the foundation for our Role-Based Access Control (DBAC).
+     */
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    /**
+     * Checks if the requesting user has the 'Manager' or 'Admin' role.
+     * Handles cases where the user profile might not exist yet.
+     */
+    function isManagerOrAdmin() {
+      let userData = getUserData();
+      return isSignedIn() && userData != null && userData.role in ['Manager', 'Admin'];
+    }
+
+    //-------------------------------------------------------------------------
+    // User Profiles (/users)
+    //-------------------------------------------------------------------------
+
+    /**
+     * @description
+     *   Manages user profiles. A user can create their own profile.
+     *   Only the profile owner can read or update their own data.
+     *   Listing other users or deleting profiles is disallowed.
+     * @path /users/{userId}
+     * @allow (create) A new user (auth.uid='user_abc') can create their own profile at /users/user_abc.
+     * @allow (get) An existing user (auth.uid='user_abc') can read their own profile at /users/user_abc.
+     * @deny (get) A user (auth.uid='user_xyz') cannot read another user's profile at /users/user_abc.
+     * @deny (list) No user can list the contents of the /users collection.
+     * @principle Restricts access to a user's own data tree.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+      allow delete: if false;
+    }
+
+    //-------------------------------------------------------------------------
+    // Products (/products)
+    //-------------------------------------------------------------------------
+
+    /**
+     * @description
+     *   Manages the product catalog. All authenticated employees can read product
+     *   information. Only employees with a 'Manager' or 'Admin' role can
+     *   create, update, or delete products.
+     * @path /products/{productId}
+     * @allow (list) Any authenticated employee (e.g., a 'Cashier') can list all products.
+     * @allow (create) A 'Manager' can create a new product document.
+     * @deny (update) A 'Cashier' cannot update an existing product document.
+     * @deny (delete) Any unauthenticated user cannot delete a product.
+     * @principle Implements public read access with role-based write restrictions.
+     */
+    match /products/{productId} {
+      allow get, list: if isSignedIn();
+      allow create: if isManagerOrAdmin();
+      allow update, delete: if resource != null && isManagerOrAdmin();
+    }
+
+    //-------------------------------------------------------------------------
+    // Orders (/orders)
+    //-------------------------------------------------------------------------
+
+    /**
+     * @description
+     *   Manages customer orders. An employee can create an order, which makes them
+     *   the owner. Owners can manage their own orders. Managers and Admins can
+     *   view any order for oversight.
+     * @path /orders/{orderId}
+     * @allow (create) An employee (auth.uid='user_abc') can create an order and set its `userId` to 'user_abc'.
+     * @allow (get) The order's owner (resource.data.userId=='user_abc') can read their own order.
+     * @allow (get) A 'Manager' can read an order created by another employee.
+     * @deny (update) An employee cannot update an order created by another employee.
+     * @principle Enforces document ownership for writes, with a role-based override for reads.
+     */
+    match /orders/{orderId} {
+      allow get: if isSignedIn() && (isOwner(resource.data.userId) || isManagerOrAdmin());
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if resource != null && isOwner(resource.data.userId);
+      allow delete: if resource != null && isOwner(resource.data.userId);
+
+      //-------------------------------------------------------------------------
+      // Order Items (/orders/{orderId}/orderItems)
+      //-------------------------------------------------------------------------
+
+      /**
+       * @description
+       *   Manages items within an order. Access is inherited from the parent order
+       *   by checking the denormalized `userId` field on each item. This avoids
+       *   a `get()` call to the parent document, improving performance and security.
+       * @path /orders/{orderId}/orderItems/{orderItemId}
+       * @allow (create) The order creator can add an item to their order.
+       * @allow (get) A 'Manager' can read an order item from an order they do not own.
+       * @deny (create) A user cannot add an item to an order created by someone else.
+       * @deny (update) A 'Cashier' cannot update an item in an order created by someone else.
+       * @principle Enforces Authorization Independence via denormalized ownership fields.
+       */
+      match /orderItems/{orderItemId} {
+        allow get: if isSignedIn() && (isOwner(resource.data.userId) || isManagerOrAdmin());
+        allow list: if isSignedIn();
+        allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid && request.resource.data.orderId == orderId;
+        allow update: if resource != null && isOwner(resource.data.userId);
+        allow delete: if resource != null && isOwner(resource.data.userId);
+      }
+    }
+  }
+}

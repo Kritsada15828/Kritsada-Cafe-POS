@@ -1,0 +1,310 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents an employee or staff member who uses the Point of Sale system. This entity stores application-specific user profiles, not authentication credentials.",
+      "properties": {
+        "$schema": {
+          "type": "string",
+          "description": "The JSON schema draft version.",
+          "format": "uri"
+        },
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the User entity. This typically corresponds to the Firebase Authentication UID."
+        },
+        "email": {
+          "type": "string",
+          "description": "The email address associated with the user account, used for identification.",
+          "format": "email"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "The name of the user, intended for display within the application."
+        },
+        "role": {
+          "type": "string",
+          "description": "The role of the user within the cafe, e.g., 'Cashier', 'Manager', 'Admin'."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the user profile was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the user profile was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "$schema",
+        "id",
+        "email",
+        "displayName",
+        "role",
+        "createdAt"
+      ]
+    },
+    "Product": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Product",
+      "type": "object",
+      "description": "Represents a menu item or product available for sale in the cafe.",
+      "properties": {
+        "$schema": {
+          "type": "string",
+          "description": "The JSON schema draft version.",
+          "format": "uri"
+        },
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Product entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the product, e.g., 'Espresso', 'Croissant'."
+        },
+        "description": {
+          "type": "string",
+          "description": "A brief description of the product."
+        },
+        "ingredients": {
+          "type": "string",
+          "description": "Detailed list of ingredients for the product, displayed as a tooltip."
+        },
+        "price": {
+          "type": "number",
+          "description": "The selling price of the product."
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "URL to the image of the product, used for display and lightbox.",
+          "format": "uri"
+        },
+        "category": {
+          "type": "string",
+          "description": "The category the product belongs to, e.g., 'Coffee', 'Pastry', 'Beverage'."
+        },
+        "isAvailable": {
+          "type": "boolean",
+          "description": "Indicates whether the product is currently available for sale."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the product record was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the product record was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "$schema",
+        "id",
+        "name",
+        "price",
+        "imageUrl",
+        "isAvailable",
+        "createdAt"
+      ]
+    },
+    "Order": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Order",
+      "type": "object",
+      "description": "Represents a single customer transaction or sale in the POS system.",
+      "properties": {
+        "$schema": {
+          "type": "string",
+          "description": "The JSON schema draft version.",
+          "format": "uri"
+        },
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Order entity."
+        },
+        "orderNumber": {
+          "type": "string",
+          "description": "A human-readable identifier for the order, potentially sequential."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the User (employee) who processed or created this order. (Relationship: User 1:N Order)"
+        },
+        "status": {
+          "type": "string",
+          "description": "The current status of the order, e.g., 'Pending', 'Completed', 'Held', 'Cancelled'."
+        },
+        "totalAmount": {
+          "type": "number",
+          "description": "The final total amount of the order after all calculations (e.g., discounts)."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "description": "The method used for payment, e.g., 'Cash', 'Credit Card', 'Mobile Pay'."
+        },
+        "paymentStatus": {
+          "type": "string",
+          "description": "The status of the payment, e.g., 'Paid', 'Unpaid', 'Refunded'."
+        },
+        "orderDateTime": {
+          "type": "string",
+          "description": "Timestamp when the order was placed or completed.",
+          "format": "date-time"
+        },
+        "notes": {
+          "type": "string",
+          "description": "Any additional notes or special requests for the order."
+        }
+      },
+      "required": [
+        "$schema",
+        "id",
+        "orderNumber",
+        "userId",
+        "status",
+        "totalAmount",
+        "orderDateTime"
+      ]
+    },
+    "OrderItem": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "OrderItem",
+      "type": "object",
+      "description": "Represents a single product item within an Order, capturing its details at the time of sale.",
+      "properties": {
+        "$schema": {
+          "type": "string",
+          "description": "The JSON schema draft version.",
+          "format": "uri"
+        },
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the OrderItem entity."
+        },
+        "orderId": {
+          "type": "string",
+          "description": "Reference to the Order this item belongs to. (Relationship: Order 1:N OrderItem)"
+        },
+        "productId": {
+          "type": "string",
+          "description": "Reference to the Product that was ordered. (Relationship: Product 1:N OrderItem)"
+        },
+        "productName": {
+          "type": "string",
+          "description": "The name of the product at the time of order, for denormalization and reporting."
+        },
+        "quantity": {
+          "type": "number",
+          "description": "The quantity of the product ordered."
+        },
+        "unitPrice": {
+          "type": "number",
+          "description": "The price of a single unit of the product at the time of order."
+        },
+        "subtotal": {
+          "type": "number",
+          "description": "The calculated subtotal for this line item (quantity * unitPrice)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Specific notes for this particular item, e.g., 'extra shot', 'no ice'."
+        }
+      },
+      "required": [
+        "$schema",
+        "id",
+        "orderId",
+        "productId",
+        "productName",
+        "quantity",
+        "unitPrice",
+        "subtotal"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores application-specific user profiles for employees. The document ID (`userId`) corresponds to the Firebase Authentication UID. Includes the employee's `role` ('Cashier', 'Manager', 'Admin') for database access control (DBAC).",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user, matching their Firebase Authentication UID."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/products/{productId}",
+        "definition": {
+          "entityName": "Product",
+          "schema": {
+            "$ref": "#/backend/entities/Product"
+          },
+          "description": "Main collection for all cafe products and menu items. Documents are publicly readable by any authenticated employee. Write, update, and delete operations are restricted to employees with 'Manager' or 'Admin' roles.",
+          "params": [
+            {
+              "name": "productId",
+              "description": "The unique identifier for the product."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/orders/{orderId}",
+        "definition": {
+          "entityName": "Order",
+          "schema": {
+            "$ref": "#/backend/entities/Order"
+          },
+          "description": "Stores all customer orders. Each order document includes the `userId` of the employee who processed it for direct ownership-based authorization, enabling Authorization Independence. This allows for efficient querying and secure access control for individual orders and lists.",
+          "params": [
+            {
+              "name": "orderId",
+              "description": "The unique identifier for the order."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/orders/{orderId}/orderItems/{orderItemId}",
+        "definition": {
+          "entityName": "OrderItem",
+          "schema": {
+            "$ref": "#/backend/entities/OrderItem"
+          },
+          "description": "A subcollection within each order, containing individual line items. To ensure Authorization Independence, each `OrderItem` document must include a denormalized `userId` field (the ID of the employee who processed the parent order) and denormalized `productName` and `unitPrice` (from `Product`) to prevent `get()` calls to parent documents in security rules.",
+          "params": [
+            {
+              "name": "orderId",
+              "description": "The unique identifier of the parent order."
+            },
+            {
+              "name": "orderItemId",
+              "description": "The unique identifier for the individual order item."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "This Firestore structure is designed following the core principles of Authorization Independence, Structural Segregation, and DBAC to ensure a secure, scalable, and debuggable Point of Sale (POS) system for the cafe.  \n\n**Authorization Independence:**\n*   **User Profiles (/users/{userId}):** Each user's profile, including their `role`, is stored in a document identified by their Firebase Auth UID. This makes authorization rules simple as `request.auth.uid` directly maps to the document ID for checking user-specific data, and their role for general permissions, without requiring `get()` calls to other users' profiles. \n*   **Products (/products/{productId}):** Products are globally accessible for reading by any authenticated employee. Write access is controlled by the requesting user's `role`, obtained directly from their own user profile document. This avoids hierarchical dependencies.\n*   **Orders (/orders/{orderId}):** The `userId` (employee who processed the order) is directly stored on each `Order` document. This allows authorization rules for `Order` to directly check `request.auth.uid == resource.data.userId` for ownership-based access, or to check the requesting user's `role` for broader permissions (e.g., managers accessing all orders). This ensures authorization independence at the `Order` level.\n*   **Order Items (/orders/{orderId}/orderItems/{orderItemId}):** To achieve Authorization Independence for `OrderItem` documents, the `userId` of the employee who created the parent order **must be denormalized** and included in *every* `OrderItem` document. This allows rules applied to `orderItems` to evaluate access based on `resource.data.userId` directly, thereby eliminating the need for `get()` calls to the parent `Order` document for authorization checks. The `orderId` is also present for linking and collection group queries, but `userId` is the key for security rule independence.\n\n**QAPs (Rules are not Filters):**\n*   **Structural Segregation:** Each collection (/users, /products, /orders) holds documents with a homogeneous security posture. \n    *   `/users` contains individual user profiles, accessible primarily by the owner. \n    *   `/products` contains public-read product data, with role-based write access. This allows for simple `list` operations for product display without complex filtering rules. \n    *   `/orders` contains all orders. By storing the `userId` within each `Order` document, `list` queries can be securely constrained. An employee can list their own orders by adding a `where('userId', '==', request.auth.uid)` clause, while a manager (whose role is checked via `request.auth.uid` on their `/users` profile) can list all orders. This enables robust and efficient `list` operations. \n    *   `/orders/{orderId}/orderItems` allows secure `list` operations within the context of a specific order, with the denormalized `userId` ensuring that access is consistent with the parent order's authorization.\n\nThis structure prioritizes clear, explicit authorization fields directly within each document or the requesting user's profile, minimizing rule complexity and maximizing debuggability and performance."
+  }
+}
